@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PeriOP-ICU | 围手术期术后 ICU 转入风险预测与可解释临床分析平台</title>
+  <meta name="description" content="基于 VitalDB 真实世界临床队列（6,388 台手术 + 928,448 条检验记录）构建的围手术期术后 ICU 转入风险预测、统计推断、TreeSHAP 可解释分析与在线床旁计算器平台。" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+SC:wght@300;400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Top Command Header -->
+  <header class="cmd-header" id="cmdHeader">
+    <div class="container nav-row">
+      <a href="#top" class="brand">
+        <span class="brand-pulse" aria-hidden="true"></span>
+        <span class="brand-text">
+          <strong>PeriOP<span class="accent">-ICU</span></strong>
+          <small>VITALDB CLINICAL AI</small>
+        </span>
+      </a>
+
+      <nav class="cmd-nav" aria-label="Dashboard sections">
+        <a href="#pipeline">队列审计</a>
+        <a href="#stats">统计推断</a>
+        <a href="#models">模型竞技场</a>
+        <a href="#shap">SHAP 归因</a>
+        <a href="#calculator" class="nav-hot">在线风险计算器</a>
+      </nav>
+
+      <div class="nav-tools">
+        <button id="themeBtn" class="tool-btn" type="button" title="切换暗色监护/浅色汇报主题">
+          <span class="t-dark">☀ 汇报模式</span>
+          <span class="t-light">☾ 监护模式</span>
+        </button>
+        <a class="back-home" href="https://markmamed.github.io/dr-wangbo-anesthesiology/" target="_blank" rel="noopener">
+          ← 王博个人主页
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Loading State -->
+    <div id="loadingBanner" class="loading-banner" hidden>
+      正在加载真实世界 VitalDB 统计与模型数据…
+    </div>
+
+    <!-- HERO: Surgical Telemetry Command Center -->
+    <section class="hero">
+      <canvas id="vitalCanvas" class="vital-canvas" aria-hidden="true"></canvas>
+      <div class="hero-grid-bg" aria-hidden="true"></div>
+      <div class="container hero-inner">
+        <div class="hero-left">
+          <div class="status-pill">
+            <span class="live-dot"></span>
+            <span>LIVE TELEMETRY · ZERO PATIENT LEAKAGE · 100% REAL VITALDB DATA</span>
+          </div>
+          <h1>
+            围手术期术后 <span class="grad-teal">ICU 转入风险</span><br />
+            预测与临床决策支持平台
+          </h1>
+          <p class="hero-sub">
+            整合首尔大学医院 VitalDB <strong>6,388 台手术主表</strong>与 <strong>928,448 条检验关系表</strong>，
+            在严格时间防泄漏（<code>dt ≤ opend</code>）与患者完全隔离（<code>StratifiedGroupKFold by subjectid</code>）框架下，
+            系统完成统计推断、限制性立方样条（RCS）、7 类机器学习建模、DeLong 检验、DCA 决策曲线、TreeSHAP 归因与在线床旁计算器部署。
+          </p>
+
+          <div class="hero-ctas">
+            <a href="#calculator" class="btn-teal">
+              ⚡ 启动在线 ICU 风险计算器
+            </a>
+            <a href="#models" class="btn-glass">
+              查看模型评估与阈值权衡 →
+            </a>
+          </div>
+        </div>
+
+        <aside class="monitor-panel" aria-label="Live telemetry summary">
+          <div class="mp-head">
+            <span>MONITOR · COHORT LOCK</span>
+            <span class="mp-live">VERIFIED</span>
+          </div>
+          <div class="mp-wave-row">
+            <span class="mp-lbl c-teal">ECG II</span>
+            <span class="mp-num c-teal">72 <small>bpm</small></span>
+          </div>
+          <div class="mp-wave-row">
+            <span class="mp-lbl c-red">ART BP</span>
+            <span class="mp-num c-red">118/74 <small>mmHg</small></span>
+          </div>
+          <div class="mp-wave-row">
+            <span class="mp-lbl c-blue">SpO₂</span>
+            <span class="mp-num c-blue">99 <small>%</small></span>
+          </div>
+          <div class="mp-divider"></div>
+          <div class="mp-kv"><span>研究作者</span><strong>王博 (北京大学医学部)</strong></div>
+          <div class="mp-kv"><span>验证方案</span><strong>5-Fold 患者隔离 + 独立测试</strong></div>
+          <div class="mp-kv"><span>防泄漏检查</span><strong class="c-teal">subjectid 重叠 = 0</strong></div>
+          <div class="mp-kv"><span>cases SHA-256</span><strong class="mono" id="shaCases">—</strong></div>
+          <div class="mp-kv"><span>labs SHA-256</span><strong class="mono" id="shaLabs">—</strong></div>
+        </aside>
+      </div>
+
+      <!-- KPI Ticker Strip -->
+      <div class="container kpi-strip" id="kpiStrip">
+        <div class="kpi-card">
+          <span class="kpi-tag">RAW CASES</span>
+          <strong class="kpi-val" id="kpiRaw">—</strong>
+          <span class="kpi-sub">VitalDB 原始手术台次</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-tag">ADULT COHORT</span>
+          <strong class="kpi-val c-teal" id="kpiAdult">—</strong>
+          <span class="kpi-sub" id="kpiAdultSub">纳入成人手术队列</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-tag">RELATIONAL LABS</span>
+          <strong class="kpi-val" id="kpiLabs">—</strong>
+          <span class="kpi-sub" id="kpiLabsSub">严格剔除术后未来检验</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-tag">BEST TEST AUROC</span>
+          <strong class="kpi-val c-amber" id="kpiAuroc">—</strong>
+          <span class="kpi-sub" id="kpiAurocSub">锁定独立测试集</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-tag">PREOP → FULL GAIN</span>
+          <strong class="kpi-val c-red" id="kpiDelta">—</strong>
+          <span class="kpi-sub" id="kpiDeltaSub">DeLong 检验显著提升</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODULE 1: Cohort Pipeline & Data Integrity -->
+    <section class="section" id="pipeline">
+      <div class="container">
+        <div class="sec-head">
+          <div>
+            <span class="sec-tag">MODULE 01 · DATA ACQUISITION & QUALITY AUDIT</span>
+            <h2>CONSORT 队列纳排、关系表时间防泄漏与缺失机制审计</h2>
+          </div>
+          <p class="sec-desc">从源头保障临床可重复性：严格排除未成年人、ASA VI 脑死亡供体与异常时间戳，并将 92.8 万条检验记录精确切分为术前/术中/剔除术后三窗。</p>
+        </div>
+
+        <div class="grid-2">
+          <div class="glass-card">
+            <div class="card-head">
+              <h3>CONSORT 队列流转与双重防泄漏架构</h3>
+              <span class="chip">cases.csv + labs.csv</span>
+            </div>
+            <div id="consortFlow" class="consort-flow"></div>
+          </div>
+
+          <div class="glass-card">
+            <div class="card-head">
+              <h3>关键临床变量缺失率与缺失机制（MNAR vs MAR）</h3>
+              <span class="chip amber">Top 16 缺失字段</span>
+            </div>
+            <div id="chartMissing" class="chart-box h-380"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODULE 2: Clinical Statistics, Table 1, Forest & RCS -->
+    <section class="section alt-band" id="stats">
+      <div class="container">
+        <div class="sec-head">
+          <div>
+            <span class="sec-tag">MODULE 02 · BIOSTATISTICS & NON-LINEAR INFERENCE</span>
+            <h2>临床流行病学分层、多因素森林图与限制性立方样条（RCS）</h2>
+          </div>
+          <p class="sec-desc">完整呈现 Wilson 95% CI 分层转入率、多因素调整后优势比（aOR &amp; VIF）以及术前白蛋白/血红蛋白/手术时长/年龄的非线性剂量-反应关系。</p>
+        </div>
+
+        <div class="grid-2">
+          <div class="glass-card">
+            <div class="card-head">
+              <h3>手术科室 × 手术入路 ICU 转入率（95% CI）</h3>
+              <span class="chip teal">Wilson CI</span>
+            </div>
+            <div id="chartDept" class="chart-box h-360"></div>
+          </div>
+
+          <div class="glass-card">
+            <div class="card-head">
+              <h3>多因素 Logistic 回归森林图（Adjusted OR）</h3>
+              <span class="chip">VIF &lt; 3.0</span>
+            </div>
+            <div id="chartForest" class="chart-box h-360"></div>
+          </div>
+        </div>
+
+        <!-- RCS Explorer -->
+        <div class="glass-card mt-24">
+          <div class="card-head wrap-head">
+            <div>
+              <h3>限制性立方样条（4-Knot RCS）非线性风险探索器</h3>
+              <p class="card-sub">校正年龄、性别、ASA 分级、急诊状态及手术科室；虚线为参考值 OR = 1.0，阴影为 95% 置信带。</p>
+            </div>
+            <div class="pill-group" id="rcsSwitcher" role="tablist">
+              <button class="seg-btn active" data-rcs="op_dur_min" type="button">手术时长</button>
+              <button class="seg-btn" data-rcs="preop_alb" type="button">术前白蛋白</button>
+              <button class="seg-btn" data-rcs="preop_hb" type="button">术前血红蛋白</button>
+              <button class="seg-btn" data-rcs="age" type="button">患者年龄</button>
+            </div>
+          </div>
+          <div class="rcs-meta-bar" id="rcsMetaBar"></div>
+          <div id="chartRcs" class="chart-box h-360"></div>
+        </div>
+
+        <!-- Interactive Table 1 -->
+        <div class="glass-card mt-24">
+          <div class="card-head wrap-head">
+            <div>
+              <h3>基线特征对比表（Table 1 · 术后 ICU 组 vs 非 ICU 组）</h3>
+              <p class="card-sub">连续变量报告中位数 [IQR]（Mann–Whitney U 检验），分类变量报告例数 (%)（χ²/Fisher 检验），|SMD| &gt; 0.10 高亮提示组间失衡。</p>
+            </div>
+            <div class="table-controls">
+              <input type="search" id="t1Search" placeholder="搜索变量名（如 白蛋白 / 血气 / 输血）…" />
+              <select id="t1Filter">
+                <option value="all">全部变量</option>
+                <option value="continuous">仅连续变量</option>
+                <option value="binary">仅分类变量</option>
+                <option value="large_smd">强失衡 (|SMD| ≥ 0.30)</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table" id="table1El">
+              <thead>
+                <tr>
+                  <th>临床特征</th>
+                  <th>总体队列</th>
+                  <th>非 ICU 组</th>
+                  <th>术后 ICU 组</th>
+                  <th>P 值</th>
+                  <th>|SMD|</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODULE 3: Model Arena, Threshold Sweep & Subgroups -->
+    <section class="section" id="models">
+      <div class="container">
+        <div class="sec-head">
+          <div>
+            <span class="sec-tag">MODULE 03 · MODEL ARENA & RIGOROUS EVALUATION</span>
+            <h2>7 类模型竞技场、校准/DCA 曲线与交互式阈值决策滑块</h2>
+          </div>
+          <p class="sec-desc">所有指标均计算自锁定独立测试集（1,264 台手术，1,208 名患者，开发/测试患者重叠为 0），附 1,000× 分层 Bootstrap 95% CI 与精确 DeLong 检验。</p>
+        </div>
+
+        <!-- Leaderboard Table -->
+        <div class="glass-card">
+          <div class="card-head wrap-head">
+            <h3>独立测试集多模型综合性能排行榜</h3>
+            <div class="pill-group" id="suiteToggle">
+              <button class="seg-btn active" data-suite="full" type="button">全围术期特征 (58维)</button>
+              <button class="seg-btn" data-suite="preop" type="button">仅术前特征 (34维)</button>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table" id="leaderboardEl">
+              <thead>
+                <tr>
+                  <th>模型架构</th>
+                  <th>5折 CV AUROC</th>
+                  <th>测试集 AUROC (95% CI)</th>
+                  <th>AUPRC</th>
+                  <th>Brier</th>
+                  <th>校准斜率</th>
+                  <th>F1*</th>
+                  <th>DeLong P (vs LR)</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Interactive 4-in-1 Evaluation Chart -->
+        <div class="grid-2 mt-24">
+          <div class="glass-card">
+            <div class="card-head wrap-head">
+              <h3>判别曲线探索（ROC / PR）</h3>
+              <div class="pill-group" id="discToggle">
+                <button class="seg-btn active" data-chart="roc" type="button">ROC 曲线</button>
+                <button class="seg-btn" data-chart="pr" type="button">PR 曲线</button>
+              </div>
+            </div>
+            <div id="chartDisc" class="chart-box h-380"></div>
+          </div>
+
+          <div class="glass-card">
+            <div class="card-head wrap-head">
+              <h3>校准与临床效用（Calibration / DCA）</h3>
+              <div class="pill-group" id="utilToggle">
+                <button class="seg-btn active" data-chart="dca" type="button">DCA 决策曲线</button>
+                <button class="seg-btn" data-chart="cal" type="button">校准曲线</button>
+              </div>
+            </div>
+            <div id="chartUtil" class="chart-box h-380"></div>
+          </div>
+        </div>
+
+        <!-- Interactive Threshold Confusion Matrix Slider -->
+        <div class="glass-card mt-24">
+          <div class="card-head wrap-head">
+            <div>
+              <h3>交互式分类阈值与混淆矩阵权衡器（真实测试集扫描）</h3>
+              <p class="card-sub">拖动阈值滑块，实时观察临床床位紧张（提高特异度/PPV）与高危零漏诊（提高灵敏度/NPV）之间的权衡。</p>
+            </div>
+            <div class="thr-readout">
+              当前阈值 p<sub>t</sub> = <strong id="thrVal" class="c-teal">0.20</strong>
+            </div>
+          </div>
+
+          <div class="thr-layout">
+            <div class="thr-slider-zone">
+              <input type="range" id="thrSlider" min="0.05" max="0.80" step="0.01" value="0.20" />
+              <div class="thr-presets">
+                <button type="button" class="mini-preset" data-thr="0.10">高灵敏筛选 (0.10)</button>
+                <button type="button" class="mini-preset" id="youdenPresetBtn" data-thr="0.20">Youden 最优</button>
+                <button type="button" class="mini-preset" data-thr="0.50">默认平衡 (0.50)</button>
+                <button type="button" class="mini-preset" data-thr="0.70">床位紧张高特异 (0.70)</button>
+              </div>
+
+              <div class="metric-gauges">
+                <div class="mg-item"><span>灵敏度 Sensitivity</span><strong id="mgSens" class="c-teal">—</strong><div class="mg-bar"><i id="barSens"></i></div></div>
+                <div class="mg-item"><span>特异度 Specificity</span><strong id="mgSpec" class="c-blue">—</strong><div class="mg-bar"><i id="barSpec"></i></div></div>
+                <div class="mg-item"><span>阳性预测值 PPV</span><strong id="mgPpv" class="c-amber">—</strong><div class="mg-bar"><i id="barPpv"></i></div></div>
+                <div class="mg-item"><span>阴性预测值 NPV</span><strong id="mgNpv" class="c-teal">—</strong><div class="mg-bar"><i id="barNpv"></i></div></div>
+                <div class="mg-item"><span>F1 分数</span><strong id="mgF1">—</strong><div class="mg-bar"><i id="barF1"></i></div></div>
+                <div class="mg-item"><span>准确率 Accuracy</span><strong id="mgAcc">—</strong><div class="mg-bar"><i id="barAcc"></i></div></div>
+              </div>
+            </div>
+
+            <div class="cm-grid">
+              <div class="cm-cell cm-tp"><span class="cm-lbl">真阳性 TP (正确预警ICU)</span><strong id="cmTp">—</strong></div>
+              <div class="cm-cell cm-fp"><span class="cm-lbl">假阳性 FP (过度监护)</span><strong id="cmFp">—</strong></div>
+              <div class="cm-cell cm-fn"><span class="cm-lbl">假阴性 FN (潜在漏判)</span><strong id="cmFn">—</strong></div>
+              <div class="cm-cell cm-tn"><span class="cm-lbl">真阴性 TN (安全返病房)</span><strong id="cmTn">—</strong></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Subgroup Fairness & Downstream Risk Quartiles -->
+        <div class="grid-2 mt-24">
+          <div class="glass-card">
+            <div class="card-head">
+              <h3>关键临床亚组判别力稳健性（AUROC 95% CI）</h3>
+              <span class="chip">公平性审计</span>
+            </div>
+            <div id="chartSubgroup" class="chart-box h-340"></div>
+          </div>
+          <div class="glass-card">
+            <div class="card-head">
+              <h3>预测风险四分位 → 下游重症与死亡分层验证</h3>
+              <span class="chip red" id="downstreamBadge">次要结局外推</span>
+            </div>
+            <div id="chartQuartile" class="chart-box h-340"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODULE 4: SHAP Explainability Studio -->
+    <section class="section alt-band" id="shap">
+      <div class="container">
+        <div class="sec-head">
+          <div>
+            <span class="sec-tag">MODULE 04 · EXPLAINABLE CLINICAL AI (TREESHAP)</span>
+            <h2>SHAP 全局重要性、蜂群效应与真实测试集病例个体归因</h2>
+          </div>
+          <p class="sec-desc">将复杂的树集成模型转化为麻醉医生看得懂的生理学证据——不仅知道“风险多高”，更清楚“是什么推高了风险”。</p>
+        </div>
+
+        <div class="grid-2">
+          <div class="glass-card">
+            <div class="card-head">
+              <h3>全局特征贡献度 Top 15 (Mean |SHAP|)</h3>
+              <span class="chip teal">LightGBM TreeSHAP</span>
+            </div>
+            <div id="chartShapGlobal" class="chart-box h-380"></div>
+          </div>
+
+          <div class="glass-card">
+            <div class="card-head">
+              <h3>SHAP 蜂群方向性分布图（取值高低 vs 风险方向）</h3>
+              <span class="chip">红=高值 · 蓝=低值</span>
+            </div>
+            <div id="chartShapBee" class="chart-box h-380"></div>
+          </div>
+        </div>
+
+        <div class="glass-card mt-24">
+          <div class="card-head wrap-head">
+            <div>
+              <h3>真实测试集匿名病例瀑布图（Individual Patient Waterfall）</h3>
+              <p class="card-sub">点击下方典型测试集病例，查看该患者从群体基线到个体化 ICU 转入概率的精确加性对数几率归因。</p>
+            </div>
+            <div class="pill-group" id="caseSwitcher"></div>
+          </div>
+          <div id="caseMeta" class="case-meta-grid"></div>
+          <div id="chartWaterfall" class="chart-box h-340"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODULE 5: LIVE Interactive Clinical Risk Calculator -->
+    <section class="section calc-section" id="calculator">
+      <div class="container">
+        <div class="sec-head">
+          <div>
+            <span class="sec-tag">MODULE 05 · LIVE IN-BROWSER INFERENCE ENGINE</span>
+            <h2>在线围手术期术后 ICU 转入风险实时计算器</h2>
+          </div>
+          <p class="sec-desc">基于 VitalDB 开发集拟合的标准化 L2 Logistic 回归系数在浏览器端进行 <strong>100% 真实数学推断</strong>（零伪造公式、零后端传输、即时生成个体贡献瀑布图）。</p>
+        </div>
+
+        <div class="calc-shell">
+          <!-- Left: Controls -->
+          <div class="calc-controls">
+            <div class="calc-mode-bar">
+              <div class="pill-group" id="calcModeToggle">
+                <button class="seg-btn active" data-mode="full" type="button">术后转运决策模式 (全围术期)</button>
+                <button class="seg-btn" data-mode="preop" type="button">麻醉门诊评估模式 (仅术前)</button>
+              </div>
+              <span class="calc-auc-tag" id="calcAucTag">Test AUROC —</span>
+            </div>
+
+            <div class="preset-bar">
+              <span class="preset-lbl">一键载入典型病例：</span>
+              <div id="calcPresets" class="preset-btns"></div>
+            </div>
+
+            <div class="calc-inputs-grid" id="calcInputs"></div>
+          </div>
+
+          <!-- Right: Live Radial Risk Gauge & Waterfall -->
+          <div class="calc-output">
+            <div class="risk-banner" id="riskBanner">
+              <div>
+                <span class="rb-kicker">PREDICTED POSTOP ICU RISK</span>
+                <strong id="riskTierLabel">—</strong>
+              </div>
+              <span class="rb-prob" id="riskProbBig">—%</span>
+            </div>
+
+            <div id="chartGauge" class="chart-box h-250"></div>
+
+            <div class="calc-advice" id="calcAdvice"></div>
+
+            <div class="mini-wf-head">
+              <strong>实时特征贡献瀑布图（对数几率 Δ Log-Odds）</strong>
+              <span>红=推高风险 · 青=降低风险</span>
+            </div>
+            <div id="chartCalcWf" class="chart-box h-290"></div>
+
+            <p class="calc-disclaimer">
+              ⚠ 科研与教学演示声明：本工具仅基于公开研究队列 VitalDB 开发，用于北京大学健康医疗大数据课程展示与学术交流，不构成临床诊疗建议或实际 ICU 收治决策依据。
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="cmd-footer">
+    <div class="container footer-row">
+      <div>
+        <strong>PeriOP-ICU · 北京大学健康医疗大数据国家研究院课程报告</strong>
+        <p>作者：王博（北京大学医学部博士在读 · 北京大学国际医院麻醉科主治医师） · 数据源：VitalDB Open API (Sci Data 2022)</p>
+      </div>
+      <div class="footer-links">
+        <a href="https://markmamed.github.io/dr-wangbo-anesthesiology/" target="_blank" rel="noopener">王博个人学术主页 ↗</a>
+        <a href="#top">返回顶部 ↑</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
