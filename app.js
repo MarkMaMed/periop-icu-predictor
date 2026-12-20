@@ -9,7 +9,7 @@
 
   let DATA = null;
   let charts = {};
-  let currentTheme = localStorage.getItem("periop_theme") || "dark";
+  let currentTheme = localStorage.getItem("periop_theme_v2") || "light";
   document.documentElement.setAttribute("data-theme", currentTheme);
 
   const PALETTE = {
@@ -853,7 +853,7 @@
     document.getElementById("themeBtn").addEventListener("click", () => {
       currentTheme = currentTheme === "dark" ? "light" : "dark";
       document.documentElement.setAttribute("data-theme", currentTheme);
-      localStorage.setItem("periop_theme", currentTheme);
+      localStorage.setItem("periop_theme_v2", currentTheme);
       renderAllCharts();
     });
 

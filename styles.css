@@ -58,6 +58,9 @@
   --chart-axis: rgba(15, 23, 42, 0.25);
   --chart-split: rgba(15, 23, 42, 0.08);
 }
+[data-theme="light"] .btn-teal,
+[data-theme="light"] .seg-btn.active,
+[data-theme="light"] .bin-btn.active { color: #FFFFFF; }
 
 *, *::before, *::after { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
